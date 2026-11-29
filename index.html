@@ -57,7 +57,7 @@
     // ============================================================================
     // WERSJA APLIKACJI I KONFIGURACJA FIREBASE
     // ============================================================================
-    const APP_BUILD_VERSION = '2026-11-29-v6';
+    const APP_BUILD_VERSION = '2026-11-29-v7';
     const DEFAULT_FIREBASE_CONFIG = {
       apiKey: "AIzaSyClRGN3R62ISjufRhimiK3Axab8xCKbCRQ",
       authDomain: "nasz-dom-39f2a.firebaseapp.com",
@@ -68,8 +68,8 @@
     };
     const APP_ID = 'nasz-dom-v1';
 
-    // Automatyczne czyszczenie cache przy starcie i oznaczenie zakończenia aktualizacji (działa też w iOS PWA)
-    (function autoUpdateOnEveryLaunch() {
+    // Faktyczne wymuszenie pobrania świeżego pliku HTML z ominięciem pamięci podręcznej Safari / GitHub Pages
+    (function forceFreshNetworkBuildOnBoot() {
       try {
         if ('caches' in window) {
           caches.keys().then((names) => names.forEach((n) => caches.delete(n))).catch(() => {});
@@ -78,19 +78,22 @@
           navigator.serviceWorker.getRegistrations().then((regs) => regs.forEach((r) => r.unregister())).catch(() => {});
         }
 
-        const alreadyCheckedInSession = sessionStorage.getItem('naszdom_boot_updated');
-        if (!alreadyCheckedInSession) {
-          sessionStorage.setItem('naszdom_boot_updated', '1');
+        const bootFlag = sessionStorage.getItem('naszdom_fresh_boot_done');
+        if (!bootFlag) {
+          sessionStorage.setItem('naszdom_fresh_boot_done', '1');
           sessionStorage.setItem('naszdom_show_updated_modal', '1');
           localStorage.setItem('naszdom_build_version', APP_BUILD_VERSION);
 
-          // Odświeżamy w miejscu bez zmiany ścieżki (bezpieczne dla iOS Standalone PWA)
-          const hasVParam = window.location.search.includes('v=');
-          if (!hasVParam && !window.navigator.standalone) {
-            const url = new URL(window.location.href);
-            url.searchParams.set('v', String(Date.now()));
-            window.location.replace(url.toString());
-          }
+          const baseUrl = window.location.origin + window.location.pathname;
+          const hash = window.location.hash || '';
+          const freshUrl = `${baseUrl}?t=${Date.now()}${hash}`;
+
+          // Pobieramy plik z sieci z cache: 'reload', aby Safari nadpisało stary index.html w cache, a potem przeładowujemy
+          fetch(freshUrl, { cache: 'reload' })
+            .catch(() => {})
+            .finally(() => {
+              window.location.replace(freshUrl);
+            });
         }
       } catch (_) {}
     })();
@@ -1024,7 +1027,7 @@
     }
 
     // ============================================================================
-    // INICJALIZACJA KONFIGURACJI (zachowuje raz wybrany profil na telefonie!)
+    // INICJALIZACJA KONFIGURACJI (z wyraźnym sprawdzeniem czy wybrano już profil)
     // ============================================================================
     function bootstrapInitialSettings() {
       const existingProfile = localStorage.getItem('naszdom_profile');
@@ -1039,7 +1042,7 @@
           if (payload.houseCode && !localStorage.getItem('naszdom_house_code')) {
             localStorage.setItem('naszdom_house_code', payload.houseCode);
           }
-          if (!existingProfile && (payload.profile === 'user1' || payload.profile === 'user2')) {
+          if (payload.profile === 'user1' || payload.profile === 'user2') {
             localStorage.setItem('naszdom_profile', payload.profile);
           }
           if (payload.geminiKey && !localStorage.getItem('naszdom_gemini_key')) {
@@ -1062,10 +1065,14 @@
         }
       } catch (_) {}
 
+      const storedProfile = localStorage.getItem('naszdom_profile');
+      const hasExplicitProfile = storedProfile === 'user1' || storedProfile === 'user2';
+
       return {
         fbConfig,
         houseCode: localStorage.getItem('naszdom_house_code') || 'nasz-dom-2026',
-        profile: localStorage.getItem('naszdom_profile') || 'user1',
+        profile: hasExplicitProfile ? storedProfile : 'user1',
+        needsProfileChoice: !hasExplicitProfile,
         geminiKey: localStorage.getItem('naszdom_gemini_key') || ''
       };
     }
@@ -1081,6 +1088,7 @@
       const [recipesSubTab, setRecipesSubTab] = useState('list');
 
       const [activeProfile, setActiveProfile] = useState(INITIAL_BOOT.profile);
+      const [needsProfileChoice, setNeedsProfileChoice] = useState(INITIAL_BOOT.needsProfileChoice);
       const [houseCode, setHouseCode] = useState(INITIAL_BOOT.houseCode);
       const [geminiApiKey, setGeminiApiKey] = useState(INITIAL_BOOT.geminiKey);
       const [fbConfig] = useState(INITIAL_BOOT.fbConfig);
@@ -1212,11 +1220,21 @@
         } catch (_) {}
       }, [cleanHouseId, household, shoppingItems, fridgeItems, chores, customRecipes]);
 
+      const selectUserProfile = (profileKey) => {
+        setActiveProfile(profileKey);
+        setNeedsProfileChoice(false);
+        try {
+          localStorage.setItem('naszdom_profile', profileKey);
+        } catch (_) {}
+      };
+
       useEffect(() => {
-        localStorage.setItem('naszdom_profile', activeProfile);
+        if (!needsProfileChoice) {
+          localStorage.setItem('naszdom_profile', activeProfile);
+        }
         localStorage.setItem('naszdom_house_code', houseCode);
         localStorage.setItem('naszdom_gemini_key', geminiApiKey);
-        if (fbConfig && !window.navigator.standalone) {
+        if (fbConfig && !window.navigator.standalone && !needsProfileChoice) {
           try {
             const hash = '#setup=' + encodeSetupPayload({
               firebaseConfig: fbConfig,
@@ -1228,7 +1246,7 @@
             localStorage.setItem('naszdom_last_hash', hash);
           } catch (_) {}
         }
-      }, [activeProfile, houseCode, cleanHouseId, geminiApiKey, fbConfig]);
+      }, [activeProfile, needsProfileChoice, houseCode, cleanHouseId, geminiApiKey, fbConfig]);
 
       // --- UI Zakupy ---
       const [newItemName, setNewItemName] = useState('');
@@ -2537,7 +2555,7 @@
 
               <div className="flex items-center gap-1.5 shrink-0">
                 <button
-                  onClick={() => setActiveProfile((p) => (p === 'user1' ? 'user2' : 'user1'))}
+                  onClick={() => selectUserProfile(activeProfile === 'user1' ? 'user2' : 'user1')}
                   className="px-3 py-1.5 rounded-2xl bg-indigo-50 border border-indigo-200/80 text-indigo-700 text-xs font-bold flex items-center gap-1.5 active:scale-95 transition-transform"
                   title="Zmień aktywny profil"
                 >
@@ -3671,42 +3689,46 @@
           )}
 
           {/* ==================================================================
-              OKIENKO POTWIERDZENIA AKTUALIZACJI PRZY STARCIE APLIKACJI + WYBÓR PROFILU
+              OKIENKO WYBORU PROFILU / POTWIERDZENIA AKTUALIZACJI PRZY STARCIE
              ================================================================== */}
-          {showAppUpdatedModal && (
+          {(showAppUpdatedModal || needsProfileChoice) && (
             <div className="fixed inset-0 z-[95] bg-slate-900/65 backdrop-blur-sm flex items-center justify-center p-4">
               <div className="bg-white w-full max-w-sm rounded-3xl p-6 text-center space-y-4 shadow-2xl border border-slate-100">
                 <div className="w-14 h-14 mx-auto rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center text-3xl shadow-sm">
-                  ✅
+                  {needsProfileChoice ? '🏡' : '✅'}
                 </div>
                 <div className="space-y-1.5">
                   <h3 className="text-base font-extrabold text-slate-900">
-                    Aplikacja została zaktualizowana
+                    {needsProfileChoice
+                      ? 'Witaj w Nasz Dom!'
+                      : 'Aplikacja została zaktualizowana'}
                   </h3>
                   <p className="text-xs text-slate-500 leading-relaxed">
-                    Pobrano najnowszą wersję <strong>Nasz Dom</strong> i połączono z chmurą. Upewnij się, że wybrany jest Twój profil na tym telefonie:
+                    {needsProfileChoice
+                      ? 'Wybierz, kto korzysta z tego telefonu — zapamiętamy ten wybór na stałe:'
+                      : <>Pobrano najnowszą wersję <strong>Nasz Dom</strong> i połączono z chmurą. Wybierz swój profil na tym telefonie:</>}
                   </p>
                 </div>
 
                 <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
-                    onClick={() => setActiveProfile('user1')}
-                    className={`py-2.5 px-3 rounded-2xl border text-xs font-extrabold transition-all ${
-                      activeProfile === 'user1'
+                    onClick={() => selectUserProfile('user1')}
+                    className={`py-3 px-3 rounded-2xl border text-xs font-extrabold transition-all ${
+                      !needsProfileChoice && activeProfile === 'user1'
                         ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
-                        : 'bg-slate-50 text-slate-700 border-slate-200'
+                        : 'bg-slate-50 text-slate-800 border-slate-200 hover:border-indigo-300'
                     }`}
                   >
                     🙋‍♂️ {household.user1Name || 'Kuba'}
                   </button>
                   <button
                     type="button"
-                    onClick={() => setActiveProfile('user2')}
-                    className={`py-2.5 px-3 rounded-2xl border text-xs font-extrabold transition-all ${
-                      activeProfile === 'user2'
+                    onClick={() => selectUserProfile('user2')}
+                    className={`py-3 px-3 rounded-2xl border text-xs font-extrabold transition-all ${
+                      !needsProfileChoice && activeProfile === 'user2'
                         ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
-                        : 'bg-slate-50 text-slate-700 border-slate-200'
+                        : 'bg-slate-50 text-slate-800 border-slate-200 hover:border-indigo-300'
                     }`}
                   >
                     🙋‍♀️ {household.user2Name || 'Ania'}
@@ -3715,10 +3737,13 @@
 
                 <button
                   type="button"
-                  onClick={() => setShowAppUpdatedModal(false)}
+                  onClick={() => {
+                    selectUserProfile(activeProfile);
+                    setShowAppUpdatedModal(false);
+                  }}
                   className="w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-2xl text-sm font-bold shadow-sm active:scale-[0.98] transition-transform"
                 >
-                  Super, OK!
+                  Super, OK! ({activeProfile === 'user1' ? (household.user1Name || 'Kuba') : (household.user2Name || 'Ania')})
                 </button>
               </div>
             </div>
@@ -4079,7 +4104,7 @@
                 setHouseCode(code);
                 showToast('Zapisano kod domu 🏡');
               }}
-              onChangeProfile={setActiveProfile}
+              onChangeProfile={selectUserProfile}
               onChangeGeminiKey={(k) => {
                 setGeminiApiKey(k);
                 showToast('Zapisano klucz AI ✨');
