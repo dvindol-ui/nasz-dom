@@ -57,7 +57,7 @@
     // ============================================================================
     // WERSJA APLIKACJI I KONFIGURACJA FIREBASE
     // ============================================================================
-    const APP_BUILD_VERSION = '2026-11-29-v4';
+    const APP_BUILD_VERSION = '2026-11-29-v5';
     const DEFAULT_FIREBASE_CONFIG = {
       apiKey: "AIzaSyClRGN3R62ISjufRhimiK3Axab8xCKbCRQ",
       authDomain: "nasz-dom-39f2a.firebaseapp.com",
@@ -68,21 +68,29 @@
     };
     const APP_ID = 'nasz-dom-v1';
 
-    // Automatyczne odświeżenie przestarzałego cache Safari/PWA przy starcie (raz na wersję)
-    (function autoRefreshStalePwaCache() {
+    // Automatyczne pobieranie najnowszej wersji z serwera przy każdym uruchomieniu aplikacji
+    (function autoUpdateOnEveryLaunch() {
       try {
-        const lastBuild = localStorage.getItem('naszdom_build_version');
-        if (lastBuild && lastBuild !== APP_BUILD_VERSION) {
+        const navEntry = performance.getEntriesByType && performance.getEntriesByType('navigation')[0];
+        const isBackForward = navEntry && navEntry.type === 'back_forward';
+        const alreadyCheckedInSession = sessionStorage.getItem('naszdom_boot_updated');
+
+        if (!alreadyCheckedInSession && !isBackForward) {
+          sessionStorage.setItem('naszdom_boot_updated', '1');
+          sessionStorage.setItem('naszdom_show_updated_modal', '1');
           localStorage.setItem('naszdom_build_version', APP_BUILD_VERSION);
+
           if ('caches' in window) {
             caches.keys().then((names) => names.forEach((n) => caches.delete(n))).catch(() => {});
           }
-          const url = new URL(window.location.href);
-          if (url.searchParams.get('v') !== APP_BUILD_VERSION) {
-            url.searchParams.set('v', APP_BUILD_VERSION);
-            window.location.replace(url.toString());
+          if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.getRegistrations().then((regs) => regs.forEach((r) => r.unregister())).catch(() => {});
           }
-        } else if (!lastBuild) {
+
+          const url = new URL(window.location.href);
+          url.searchParams.set('v', String(Date.now()));
+          window.location.replace(url.toString());
+        } else {
           localStorage.setItem('naszdom_build_version', APP_BUILD_VERSION);
         }
       } catch (_) {}
@@ -1078,6 +1086,17 @@
       const [fbConfig] = useState(INITIAL_BOOT.fbConfig);
       const [syncTrigger, setSyncTrigger] = useState(0);
 
+      // Okienko potwierdzające automatyczną aktualizację po starcie aplikacji
+      const [showAppUpdatedModal, setShowAppUpdatedModal] = useState(() => {
+        try {
+          if (sessionStorage.getItem('naszdom_show_updated_modal') === '1') {
+            sessionStorage.removeItem('naszdom_show_updated_modal');
+            return true;
+          }
+        } catch (_) {}
+        return false;
+      });
+
       const cleanHouseId = useMemo(
         () => (houseCode || 'nasz-dom').trim().toLowerCase().replace(/[^a-z0-9-_]/g, '') || 'nasz-dom',
         [houseCode]
@@ -1673,7 +1692,6 @@
         }
       };
 
-      // Stakowanie identycznych produktów w Lodówce i Szafce + aktualizacja refa w locie (brak duplikatów!)
       const addOrMergeFridgeItem = async ({ name, amount, unit, category, location }) => {
         const cleanName = (name || '').trim().replace(/\s+/g, ' ');
         if (!cleanName) return;
@@ -1726,7 +1744,6 @@
         };
 
         if (dbRef.current && authUser) {
-          // Najpierw rezerwujemy wpis w refie pod docRef.id, żeby kolejne szybkie wywołanie widziało ten produkt i nie utworzyło duplikatu
           const docRef = dbRef.current.collection(colPath('fridge')).doc();
           const nextWithDocId = [{ id: docRef.id, ...entry }, ...currentList];
           fridgeItemsRef.current = nextWithDocId;
@@ -3654,6 +3671,34 @@
           )}
 
           {/* ==================================================================
+              OKIENKO POTWIERDZENIA AKTUALIZACJI PRZY STARCIE APLIKACJI
+             ================================================================== */}
+          {showAppUpdatedModal && (
+            <div className="fixed inset-0 z-[95] bg-slate-900/65 backdrop-blur-sm flex items-center justify-center p-4">
+              <div className="bg-white w-full max-w-sm rounded-3xl p-6 text-center space-y-4 shadow-2xl border border-slate-100">
+                <div className="w-14 h-14 mx-auto rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center text-3xl shadow-sm">
+                  ✅
+                </div>
+                <div className="space-y-1.5">
+                  <h3 className="text-base font-extrabold text-slate-900">
+                    Aplikacja została zaktualizowana
+                  </h3>
+                  <p className="text-xs text-slate-500 leading-relaxed">
+                    Pobrano najnowszą wersję aplikacji <strong>Nasz Dom</strong> i zsynchronizowano dane z chmurą.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowAppUpdatedModal(false)}
+                  className="w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-2xl text-sm font-bold shadow-sm active:scale-[0.98] transition-transform"
+                >
+                  Super, OK!
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* ==================================================================
               MODAL: SZCZEGÓŁY PRZEPISU
              ================================================================== */}
           {selectedRecipe && (
@@ -5238,26 +5283,6 @@
       const [fbRaw, setFbRaw] = useState('');
       const [fbErr, setFbErr] = useState('');
       const [aiKey, setAiKey] = useState(geminiApiKey);
-      const [isUpdatingApp, setIsUpdatingApp] = useState(false);
-
-      const handleForceUpdateApp = async () => {
-        setIsUpdatingApp(true);
-        onShowToast('Pobieranie najnowszej wersji aplikacji... 🔄');
-        try {
-          if ('caches' in window) {
-            const cacheNames = await caches.keys();
-            await Promise.all(cacheNames.map((name) => caches.delete(name)));
-          }
-          if ('serviceWorker' in navigator) {
-            const registrations = await navigator.serviceWorker.getRegistrations();
-            await Promise.all(registrations.map((reg) => reg.unregister()));
-          }
-        } catch (_) {}
-
-        const baseUrl = window.location.origin + window.location.pathname;
-        const hash = window.location.hash || '';
-        window.location.replace(`${baseUrl}?v=${Date.now()}${hash}`);
-      };
 
       const handleSaveProfile = async (e) => {
         e.preventDefault();
@@ -5499,24 +5524,6 @@
                     Zapisz
                   </button>
                 </div>
-              </div>
-
-              <div className="pt-3 border-t border-slate-100 space-y-2">
-                <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-400">
-                  Aktualizacja aplikacji na iPhonie
-                </h4>
-                <p className="text-xs text-slate-500">
-                  Aplikacja aktualizuje się automatycznie przy starcie, ale w razie potrzeby możesz wymusić odświeżenie ręcznie:
-                </p>
-                <button
-                  type="button"
-                  disabled={isUpdatingApp}
-                  onClick={handleForceUpdateApp}
-                  className="w-full py-3 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white rounded-2xl text-xs font-bold flex items-center justify-center gap-2 shadow-sm active:scale-[0.99]"
-                >
-                  <Icon name="rotate" className={`w-4 h-4 ${isUpdatingApp ? 'animate-spin' : ''}`} />
-                  {isUpdatingApp ? 'Odświeżanie z serwera...' : 'Pobierz najnowszą wersję aplikacji'}
-                </button>
               </div>
             </div>
           </div>
