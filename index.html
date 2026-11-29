@@ -88,7 +88,6 @@
           const hash = window.location.hash || '';
           const freshUrl = `${baseUrl}?t=${Date.now()}${hash}`;
 
-          // Pobieramy plik z sieci z cache: 'reload', aby Safari nadpisało stary index.html w cache, a potem przeładowujemy
           fetch(freshUrl, { cache: 'reload' })
             .catch(() => {})
             .finally(() => {
@@ -1030,7 +1029,6 @@
     // INICJALIZACJA KONFIGURACJI (z wyraźnym sprawdzeniem czy wybrano już profil)
     // ============================================================================
     function bootstrapInitialSettings() {
-      const existingProfile = localStorage.getItem('naszdom_profile');
       try {
         const hash = window.location.hash || '';
         const lastApplied = localStorage.getItem('naszdom_last_hash');
