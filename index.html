@@ -3,6 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <meta http-equiv="Pragma" content="no-cache" />
+  <meta http-equiv="Expires" content="0" />
   <title>Nasz Dom</title>
 
   <!-- Konfiguracja ikony i pełnego ekranu na iPhone (iOS PWA) -->
@@ -15,12 +18,12 @@
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
 
-  <!-- React 18 + Babel (działa bez budowania i bez komputera) -->
+  <!-- React 18 + Babel -->
   <script crossorigin src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
   <script crossorigin src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
   <script crossorigin src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.min.js"></script>
 
-  <!-- Firebase Compat SDK (darmowa synchronizacja na żywo między iPhone'ami) -->
+  <!-- Firebase Compat SDK -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
@@ -38,7 +41,6 @@
     .pb-nav { padding-bottom: calc(5.5rem + env(safe-area-inset-bottom)); }
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-    /* Blokada automatycznego zoomu w Safari iOS podczas wpisywania */
     input, textarea, select { font-size: 16px !important; }
   </style>
 </head>
@@ -53,8 +55,9 @@
     const { useState, useEffect, useMemo, useRef } = React;
 
     // ============================================================================
-    // KONFIGURACJA FIREBASE (wbudowana na stałe dla projektu nasz-dom-39f2a)
+    // WERSJA APLIKACJI I KONFIGURACJA FIREBASE
     // ============================================================================
+    const APP_BUILD_VERSION = '2026-11-29-v4';
     const DEFAULT_FIREBASE_CONFIG = {
       apiKey: "AIzaSyClRGN3R62ISjufRhimiK3Axab8xCKbCRQ",
       authDomain: "nasz-dom-39f2a.firebaseapp.com",
@@ -65,8 +68,28 @@
     };
     const APP_ID = 'nasz-dom-v1';
 
+    // Automatyczne odświeżenie przestarzałego cache Safari/PWA przy starcie (raz na wersję)
+    (function autoRefreshStalePwaCache() {
+      try {
+        const lastBuild = localStorage.getItem('naszdom_build_version');
+        if (lastBuild && lastBuild !== APP_BUILD_VERSION) {
+          localStorage.setItem('naszdom_build_version', APP_BUILD_VERSION);
+          if ('caches' in window) {
+            caches.keys().then((names) => names.forEach((n) => caches.delete(n))).catch(() => {});
+          }
+          const url = new URL(window.location.href);
+          if (url.searchParams.get('v') !== APP_BUILD_VERSION) {
+            url.searchParams.set('v', APP_BUILD_VERSION);
+            window.location.replace(url.toString());
+          }
+        } else if (!lastBuild) {
+          localStorage.setItem('naszdom_build_version', APP_BUILD_VERSION);
+        }
+      } catch (_) {}
+    })();
+
     // ============================================================================
-    // IKONY SVG (wbudowane - zero błędów ładowania i pełna szybkość na iOS)
+    // IKONY SVG
     // ============================================================================
     const ICON_PATHS = {
       cart: '<circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/>',
@@ -480,9 +503,7 @@
       }
     ];
 
-    // Generator 160+ konkretnych dań bez zup-kremów (mięsa, makarony, dania jednogarnkowe, klasyki, śniadania, kolacje)
     const THERMOMIX_LIDLOMIX_SEEDS = [
-      // POLSKIE KLASYKI I OBIADY TRADYCYJNE (25)
       ['Domowy rosół z kurczaka z makaronem', '🍲', 90, 4, ['klasyki', 'miesne', 'jednogarnkowe'], 'Porcja rosołowa lub ćwiartki z kurczaka', 800, 'g', 'mieso', 'Włoszczyzna', 1, 'opak.', 'Makaron nitki', 200, 'g'],
       ['Zupa pomidorowa z ryżem lub makaronem', '🍅', 30, 4, ['klasyki', 'jednogarnkowe', 'szybkie'], 'Passata pomidorowa', 500, 'ml', 'przyprawy', 'Bulion drobiowy lub warzywny', 1200, 'ml', 'Ryż lub makaron świderki', 160, 'g'],
       ['Żurek staropolski z białą kiełbasą i jajkiem', '🥣', 45, 4, ['klasyki', 'miesne', 'jednogarnkowe'], 'Zakwas na żurek', 500, 'ml', 'przyprawy', 'Biała kiełbasa', 400, 'g', 'Jajka', 4, 'szt.'],
@@ -508,8 +529,6 @@
       ['Klopsiki wieprzowe w sosie chrzanowym z ziemniakami', '🥘', 35, 4, ['miesne', 'klasyki'], 'Mięso mielone wieprzowe', 500, 'g', 'mieso', 'Chrzan tarty', 3, 'łyżki', 'Śmietanka 18%', 150, 'ml'],
       ['Zrazy zawijane wołowe z ogórkiem i boczkiem', '🥩', 60, 4, ['miesne', 'klasyki'], 'Wołowina zrazowa plastry', 500, 'g', 'mieso', 'Boczek wędzony', 100, 'g', 'Ogórki kiszone', 3, 'szt.'],
       ['Karkówka pieczona w sosie własnym z ziemniakami', '🥩', 65, 4, ['miesne', 'klasyki'], 'Karkówka wieprzowa', 600, 'g', 'mieso', 'Ziemniaki', 600, 'g', 'Cebula', 2, 'szt.'],
-
-      // DANIA MIĘSNE I RYBNE (30)
       ['Kurczak w sosie śmietanowo-pieczarkowym z ryżem', '🍄', 25, 2, ['miesne', 'jednogarnkowe', 'szybkie'], 'Pierś z kurczaka', 350, 'g', 'mieso', 'Pieczarki', 250, 'g', 'Śmietanka 30%', 200, 'ml'],
       ['De volaille z masłem i koperkiem', '🍗', 35, 2, ['klasyki', 'miesne'], 'Pierś z kurczaka', 350, 'g', 'mieso', 'Masło', 50, 'g', 'Bułka tarta', 80, 'g'],
       ['Nuggetsy z kurczaka z piekarnika z frytkami', '🍗', 30, 2, ['miesne', 'szybkie'], 'Pierś z kurczaka', 350, 'g', 'mieso', 'Płatki kukurydziane', 80, 'g', 'Ziemniaki', 500, 'g'],
@@ -540,8 +559,6 @@
       ['Krewetki z patelni z czosnkiem, masłem i bagietką', '🍤', 15, 2, ['miesne', 'szybkie', 'kolacja'], 'Krewetki królewskie', 300, 'g', 'mieso', 'Masło', 40, 'g', 'Bagietka', 1, 'szt.'],
       ['Tacos z kurczakiem, salsą pomidorową i awokado', '🌮', 25, 2, ['miesne', 'szybkie'], 'Pierś z kurczaka', 300, 'g', 'mieso', 'Małe placki tortilla taco', 6, 'szt.', 'Awokado', 1, 'szt.'],
       ['Enchiladas z kurczakiem zapiekane w sosie pomidorowym', '🌯', 35, 4, ['miesne'], 'Placki tortilla', 6, 'szt.', 'pieczywo', 'Pierś z kurczaka', 400, 'g', 'Ser cheddar tarty', 150, 'g'],
-
-      // MAKARONY (25)
       ['Makaron z zielonym pesto i pomidorkami', '🌿', 15, 2, ['makarony', 'szybkie', 'vege'], 'Makaron fusilli lub penne', 220, 'g', 'sypkie', 'Pesto bazyliowe', 4, 'łyżki', 'Pomidorki koktajlowe', 200, 'g'],
       ['Makaron z łososiem w sosie śmietanowo-koperkowym', '🐟', 20, 2, ['makarony', 'szybkie', 'miesne'], 'Makaron tagliatelle', 200, 'g', 'sypkie', 'Łosoś świeży lub wędzony', 200, 'g', 'Śmietanka 30%', 200, 'ml'],
       ['Makaron z tuńczykiem w sosie pomidorowym', '🥫', 20, 2, ['makarony', 'szybkie', 'miesne'], 'Makaron penne', 220, 'g', 'sypkie', 'Tuńczyk w puszce', 1, 'puszka', 'Pomidory krojone w puszce', 1, 'puszka'],
@@ -567,8 +584,6 @@
       ['Gnocchi zapiekane z kurczakiem i mozzarellą', '🧀', 28, 2, ['miesne', 'jednogarnkowe', 'szybkie'], 'Gnocchi ziemniaczane', 400, 'g', 'sypkie', 'Pierś z kurczaka', 250, 'g', 'Mozzarella kulka', 1, 'szt.'],
       ['Ravioli ze szpinakiem i ricottą w maśle szałwiowym', '🥟', 12, 2, ['makarony', 'vege', 'szybkie'], 'Ravioli świeże', 300, 'g', 'sypkie', 'Masło', 40, 'g', 'Parmezan', 40, 'g'],
       ['Tortellini z szynką w sosie śmietanowo-serowym', '🥟', 15, 2, ['makarony', 'miesne', 'szybkie'], 'Tortellini z mięsem lub serem', 300, 'g', 'sypkie', 'Szynka', 100, 'g', 'Śmietanka 18%', 200, 'ml'],
-
-      // DANIA WEGE, RYŻE, KASZE I JEDNOGARNKOWE (25)
       ['Chrupiące placki z cukinii z jogurtem i koperkiem', '🥞', 25, 2, ['vege', 'klasyki', 'szybkie'], 'Cukinia', 2, 'szt.', 'warzywa', 'Jajka', 2, 'szt.', 'Jogurt grecki', 150, 'g'],
       ['Risotto ze szparagami i zielonym groszkiem', '🍚', 28, 2, ['vege', 'jednogarnkowe'], 'Ryż arborio', 200, 'g', 'sypkie', 'Szparagi zielone', 250, 'g', 'Parmezan', 50, 'g'],
       ['Risotto pomidorowe z mozzarellą i bazylią', '🍅', 28, 2, ['vege', 'jednogarnkowe'], 'Ryż arborio', 200, 'g', 'sypkie', 'Passata pomidorowa', 300, 'ml', 'Mozzarella kulka', 1, 'szt.'],
@@ -594,8 +609,6 @@
       ['Fasolka szparagowa po polsku z bułką tartą i jajkiem sadzonym', '🫛', 20, 2, ['vege', 'klasyki', 'szybkie'], 'Fasolka szparagowa', 400, 'g', 'warzywa', 'Jajka', 4, 'szt.', 'Bułka tarta', 40, 'g'],
       ['Bób z masłem, czosnkiem i koperkiem z młodymi ziemniakami', '🫛', 25, 2, ['vege', 'klasyki', 'szybkie'], 'Bób', 500, 'g', 'warzywa', 'Ziemniaki młode', 400, 'g', 'Masło', 40, 'g'],
       ['Gulasz warzywny z ciecierzycą i batatem', '🍲', 30, 4, ['vege', 'jednogarnkowe'], 'Batat', 400, 'g', 'warzywa', 'Ciecierzyca w puszce', 1, 'puszka', 'Passata pomidorowa', 400, 'ml'],
-
-      // ŚNIADANIA (28)
       ['Maślana jajecznica ze szczypiorkiem i pomidorami', '🍳', 10, 2, ['sniadanie', 'szybkie', 'vege', 'klasyki'], 'Jajka', 5, 'szt.', 'nabial', 'Masło', 1, 'łyżka', 'Pomidor malinowy', 1, 'szt.'],
       ['Owsianka z bananem i masłem orzechowym', '🥣', 10, 2, ['sniadanie', 'szybkie', 'vege'], 'Płatki owsiane', 100, 'g', 'sypkie', 'Banan', 2, 'szt.', 'Masło orzechowe', 2, 'łyżki'],
       ['Tosty z awokado, jajkiem i pomidorkami', '🥑', 12, 2, ['sniadanie', 'kolacja', 'szybkie', 'vege'], 'Chleb na zakwasie lub tostowy', 4, 'szt.', 'pieczywo', 'Awokado', 1, 'szt.', 'Jajka', 2, 'szt.'],
@@ -624,8 +637,6 @@
       ['Chleb domowy z ziarnami słonecznika i dyni', '🍞', 60, 8, ['sniadanie', 'kolacja', 'vege'], 'Mąka pszenna chlebowa', 500, 'g', 'sypkie', 'Drożdże suche', 7, 'g', 'Pestki słonecznika i dyni', 80, 'g'],
       ['Pasta z awokado i jajka na twardo', '🥑', 12, 2, ['sniadanie', 'kolacja', 'vege', 'szybkie'], 'Awokado', 1, 'szt.', 'warzywa', 'Jajka', 3, 'szt.', 'Pieczywo', 4, 'szt.'],
       ['Twarożek wiejski z rzodkiewką i szczypiorkiem', '🧀', 8, 2, ['sniadanie', 'kolacja', 'vege', 'szybkie'], 'Twaróg półtłusty', 250, 'g', 'nabial', 'Rzodkiewka', 1, 'pęczek', 'Śmietana 18%', 3, 'łyżki'],
-
-      // KOLACJE (27)
       ['Kolacyjne tosty z szynką, serem i pieczarkami', '🥪', 15, 2, ['kolacja', 'szybkie', 'miesne'], 'Chleb tostowy lub bagietka', 4, 'szt.', 'pieczywo', 'Ser żółty', 120, 'g', 'Szynka', 100, 'g'],
       ['Domowe zapiekanki z bagietki z pieczarkami', '🥖', 20, 2, ['kolacja', 'szybkie', 'klasyki', 'vege'], 'Bagietka', 1, 'szt.', 'pieczywo', 'Pieczarki', 250, 'g', 'Ser żółty tarty', 150, 'g'],
       ['Chrupiąca quesadilla z kurczakiem i kukurydzą', '🌮', 20, 2, ['kolacja', 'szybkie', 'miesne'], 'Placki tortilla', 2, 'szt.', 'pieczywo', 'Pierś z kurczaka', 250, 'g', 'Ser cheddar tarty', 120, 'g'],
@@ -745,21 +756,64 @@
       return 'pantry';
     }
 
+    function normalizeItemKey(str) {
+      return String(str || '').trim().toLowerCase().replace(/\s+/g, ' ');
+    }
+
+    function normalizeUnit(unit) {
+      const u = String(unit || 'szt.').trim().toLowerCase();
+      if (u === 'szt' || u === 'sztuka' || u === 'sztuki' || u === 'sztuk') return 'szt.';
+      if (u === 'opak' || u === 'opakowanie' || u === 'opakowania' || u === 'op') return 'opak.';
+      if (u === 'gr' || u === 'gram') return 'g';
+      if (u === 'litr' || u === 'litry' || u === 'litrów') return 'l';
+      return u || 'szt.';
+    }
+
+    function areUnitsCompatible(unitA, unitB) {
+      const a = normalizeUnit(unitA);
+      const b = normalizeUnit(unitB);
+      if (a === b) return true;
+      if ((a === 'g' && b === 'kg') || (a === 'kg' && b === 'g')) return true;
+      if ((a === 'ml' && b === 'l') || (a === 'l' && b === 'ml')) return true;
+      return false;
+    }
+
+    function combineCompatibleQuantities(amtA, unitA, amtB, unitB) {
+      const a = normalizeUnit(unitA);
+      const b = normalizeUnit(unitB);
+      const valA = parseSafeNumber(amtA, 1) || 0;
+      const valB = parseSafeNumber(amtB, 1) || 0;
+      if (a === b) {
+        return { amount: Math.round((valA + valB) * 100) / 100, unit: a };
+      }
+      if ((a === 'g' && b === 'kg') || (a === 'kg' && b === 'g')) {
+        const totalGrams = (a === 'kg' ? valA * 1000 : valA) + (b === 'kg' ? valB * 1000 : valB);
+        if (totalGrams >= 1000 && totalGrams % 100 === 0) {
+          return { amount: Math.round((totalGrams / 1000) * 100) / 100, unit: 'kg' };
+        }
+        return { amount: Math.round(totalGrams * 10) / 10, unit: 'g' };
+      }
+      if ((a === 'ml' && b === 'l') || (a === 'l' && b === 'ml')) {
+        const totalMl = (a === 'l' ? valA * 1000 : valA) + (b === 'l' ? valB * 1000 : valB);
+        if (totalMl >= 1000 && totalMl % 100 === 0) {
+          return { amount: Math.round((totalMl / 1000) * 100) / 100, unit: 'l' };
+        }
+        return { amount: Math.round(totalMl * 10) / 10, unit: 'ml' };
+      }
+      return { amount: Math.round((valA + valB) * 100) / 100, unit: a };
+    }
+
     function parseSafeNumber(val, fallback = 1) {
       if (typeof val === 'number' && !Number.isNaN(val)) return val;
       const n = parseFloat(String(val || '').replace(',', '.'));
       return Number.isNaN(n) ? fallback : n;
     }
 
-    // Parsuje wklejoną listę zakupów na pojedyncze pozycje (nazwa, ilość, jednostka)
     function parsePastedShoppingList(rawText) {
       if (!rawText || !rawText.trim()) return [];
       const chunks = rawText
         .split(/[\r\n;]+/)
-        .flatMap((line) => {
-          // Jeśli w jednej linii jest przecinek (ale nie ułamek dziesiętny typu 1,5), dzielimy po przecinku
-          return line.split(/,(?!\d)/);
-        })
+        .flatMap((line) => line.split(/,(?!\d)/))
         .map((s) =>
           s
             .trim()
@@ -804,9 +858,7 @@
         let amount = 1;
         let unit = 'szt.';
 
-        // Wzorzec 1: ilość + jednostka na końcu, np. "Mleko 2 l" lub "Ser żółty - 200g" lub "Jajka (10 szt.)"
         const endMatch = itemStr.match(/^(.+?)[\s\-–:]*\(?(\d+(?:[.,]\d+)?)\s*(szt\.?|sztuk[ai]?|g|gr|gram|dkg|kg|kilo|ml|l|litr[yów]*|opak\.?|opakowani[ae]|op|pęczek|peczek|puszk[ai]|słoik|sloik)?\)?$/i);
-        // Wzorzec 2: ilość + jednostka na początku, np. "2 kg ziemniaków" lub "500g makaronu"
         const startMatch = itemStr.match(/^(\d+(?:[.,]\d+)?)\s*(szt\.?|sztuk[ai]?|g|gr|gram|dkg|kg|kilo|ml|l|litr[yów]*|opak\.?|opakowani[ae]|op|pęczek|peczek|puszk[ai]|słoik|sloik)?\s+(.+)$/i);
 
         if (startMatch && startMatch[3] && /[a-zA-ZąćęłńóśźżĄĆĘŁŃÓŚŹŻ]{2,}/.test(startMatch[3])) {
@@ -925,7 +977,7 @@
     }
 
     async function fetchGeminiWithBackoff(apiKey, payload, maxRetries = 3) {
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${encodeURIComponent(apiKey || '')}`;
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey || '')}`;
       let delay = 1000;
       for (let attempt = 0; attempt <= maxRetries; attempt++) {
         try {
@@ -1016,14 +1068,15 @@
     // GŁÓWNA APLIKACJA
     // ============================================================================
     function App() {
-      const [activeTab, setActiveTab] = useState('shopping'); // shopping | chores | recipes
-      const [shoppingSubTab, setShoppingSubTab] = useState('list'); // list | fridge
-      const [recipesSubTab, setRecipesSubTab] = useState('list'); // list | planner
+      const [activeTab, setActiveTab] = useState('shopping');
+      const [shoppingSubTab, setShoppingSubTab] = useState('list');
+      const [recipesSubTab, setRecipesSubTab] = useState('list');
 
       const [activeProfile, setActiveProfile] = useState(INITIAL_BOOT.profile);
       const [houseCode, setHouseCode] = useState(INITIAL_BOOT.houseCode);
       const [geminiApiKey, setGeminiApiKey] = useState(INITIAL_BOOT.geminiKey);
       const [fbConfig] = useState(INITIAL_BOOT.fbConfig);
+      const [syncTrigger, setSyncTrigger] = useState(0);
 
       const cleanHouseId = useMemo(
         () => (houseCode || 'nasz-dom').trim().toLowerCase().replace(/[^a-z0-9-_]/g, '') || 'nasz-dom',
@@ -1095,6 +1148,11 @@
 
       const [shoppingItems, setShoppingItems] = useState(() => loadLocal('shopping', []));
       const [fridgeItems, setFridgeItems] = useState(() => loadLocal('fridge', []));
+      const fridgeItemsRef = useRef(fridgeItems);
+      useEffect(() => { fridgeItemsRef.current = fridgeItems; }, [fridgeItems]);
+      const isSubmittingFridgeRef = useRef(false);
+      const isMovingShoppingRef = useRef(false);
+
       const [chores, setChores] = useState(() =>
         loadLocal('chores', []).filter((c) => !NORMALIZED_LEGACY_CHORES.has(normalizeTitle(c.title)))
       );
@@ -1124,8 +1182,8 @@
         return [...customRecipes, ...mergedStarters];
       }, [customRecipes, household.starterVotes]);
 
+      // Zapis lokalny jako kopia zapasowa
       useEffect(() => {
-        if (fbConfig) return;
         try {
           localStorage.setItem(`naszdom_data_${cleanHouseId}_household`, JSON.stringify(household));
           localStorage.setItem(`naszdom_data_${cleanHouseId}_shopping`, JSON.stringify(shoppingItems));
@@ -1133,7 +1191,7 @@
           localStorage.setItem(`naszdom_data_${cleanHouseId}_chores`, JSON.stringify(chores));
           localStorage.setItem(`naszdom_data_${cleanHouseId}_recipes`, JSON.stringify(customRecipes));
         } catch (_) {}
-      }, [fbConfig, cleanHouseId, household, shoppingItems, fridgeItems, chores, customRecipes]);
+      }, [cleanHouseId, household, shoppingItems, fridgeItems, chores, customRecipes]);
 
       useEffect(() => {
         localStorage.setItem('naszdom_profile', activeProfile);
@@ -1161,12 +1219,14 @@
       const [pastedShoppingText, setPastedShoppingText] = useState('');
       const [isImportingShopping, setIsImportingShopping] = useState(false);
 
-      const [storageFilter, setStorageFilter] = useState('fridge'); // fridge | pantry
+      const [storageFilter, setStorageFilter] = useState('fridge');
       const [newFridgeName, setNewFridgeName] = useState('');
       const [newFridgeAmount, setNewFridgeAmount] = useState('1');
       const [newFridgeUnit, setNewFridgeUnit] = useState('szt.');
-      const [newFridgeLocation, setNewFridgeLocation] = useState('fridge'); // fridge | pantry
-      const [choresFilter, setChoresFilter] = useState('due'); // due | all
+      const [newFridgeLocation, setNewFridgeLocation] = useState('fridge');
+      const [confirmClearStorage, setConfirmClearStorage] = useState(false);
+      const [isClearingStorage, setIsClearingStorage] = useState(false);
+      const [choresFilter, setChoresFilter] = useState('due');
       const [showAddChoreModal, setShowAddChoreModal] = useState(false);
       const [editingChore, setEditingChore] = useState(null);
 
@@ -1177,9 +1237,9 @@
       const [portionMultiplier, setPortionMultiplier] = useState(1);
       const [checkedSteps, setCheckedSteps] = useState({});
       const [addToCartModal, setAddToCartModal] = useState(null);
-      const [importModalMode, setImportModalMode] = useState(null); // null | 'manual' | 'image' | 'text' | 'ai'
+      const [importModalMode, setImportModalMode] = useState(null);
       const [showMatchModal, setShowMatchModal] = useState(false);
-      const [plannerPickerTarget, setPlannerPickerTarget] = useState(null); // { dayId, slotId }
+      const [plannerPickerTarget, setPlannerPickerTarget] = useState(null);
       const [scheduleRecipeModal, setScheduleRecipeModal] = useState(null);
       const [confirmClearPlan, setConfirmClearPlan] = useState(false);
       const [showSettingsModal, setShowSettingsModal] = useState(false);
@@ -1192,7 +1252,7 @@
       const colPath = (name) => `artifacts/${APP_ID}/public/data/${name}`;
 
       // ==========================================================================
-      // POŁĄCZENIE Z FIREBASE I SYNCHRONIZACJA NA ŻYWO (2 iPHONE'Y)
+      // POŁĄCZENIE Z FIREBASE I AUTOMATYCZNA SYNCHRONIZACJA NA ŻYWO (2 iPHONE'Y)
       // ==========================================================================
       useEffect(() => {
         if (!fbConfig) {
@@ -1206,6 +1266,11 @@
           const app = firebase.apps.length ? firebase.app() : firebase.initializeApp(fbConfig);
           dbRef.current = app.firestore();
           const auth = app.auth();
+
+          if (auth.currentUser) {
+            setAuthUser(auth.currentUser);
+          }
+
           unsubAuth = auth.onAuthStateChanged((user) => {
             if (user) {
               setAuthUser(user);
@@ -1225,7 +1290,7 @@
         return () => {
           if (typeof unsubAuth === 'function') unsubAuth();
         };
-      }, [fbConfig]);
+      }, [fbConfig, syncTrigger]);
 
       useEffect(() => {
         if (!dbRef.current || !authUser) return;
@@ -1233,9 +1298,14 @@
         setSyncStatus('connecting');
         setSyncError('');
 
+        if (typeof db.enableNetwork === 'function') {
+          db.enableNetwork().catch(() => {});
+        }
+
         const houseDocRef = db.doc(`${colPath('households')}/${cleanHouseId}`);
 
         const unsubHouse = houseDocRef.onSnapshot(
+          { includeMetadataChanges: true },
           (snap) => {
             if (snap.exists) {
               const data = snap.data();
@@ -1249,12 +1319,14 @@
                 })
                 .catch((e) => console.warn('Błąd tworzenia dokumentu domu:', e));
             }
-            setSyncStatus('synced');
+            if (!snap.metadata?.fromCache) {
+              setSyncStatus('synced');
+            }
           },
           (err) => {
             console.warn('Błąd synchronizacji domu:', err);
             setSyncStatus('error');
-            setSyncError('Brak dostępu do Firestore — sprawdź zakładkę Rules w Firebase.');
+            setSyncError('Brak dostępu do Firestore — sprawdź połączenie z internetem.');
           }
         );
 
@@ -1267,6 +1339,7 @@
                 .map((d) => ({ id: d.id, ...d.data() }))
                 .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
               setShoppingItems(items);
+              setSyncStatus('synced');
 
               const me = activeProfileRef.current;
               const partnerName = me === 'user1' ? householdRef.current.user2Name : householdRef.current.user1Name;
@@ -1318,6 +1391,7 @@
               const items = snap.docs
                 .map((d) => ({ id: d.id, ...d.data() }))
                 .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+              fridgeItemsRef.current = items;
               setFridgeItems(items);
             },
             (err) => console.warn('Błąd synchronizacji lodówki:', err)
@@ -1421,18 +1495,26 @@
           } catch (_) {}
         }, 4000);
 
-        const handleVisibilityChange = () => {
+        const handleResumeSync = () => {
           if (document.visibilityState === 'visible') {
+            if (dbRef.current && typeof dbRef.current.enableNetwork === 'function') {
+              dbRef.current.enableNetwork().catch(() => {});
+            }
+            setSyncTrigger((t) => t + 1);
             try {
               localStorage.setItem(`naszdom_last_seen_${cleanHouseId}_${activeProfileRef.current}`, String(Date.now()));
             } catch (_) {}
           }
         };
-        document.addEventListener('visibilitychange', handleVisibilityChange);
+        document.addEventListener('visibilitychange', handleResumeSync);
+        window.addEventListener('pageshow', handleResumeSync);
+        window.addEventListener('online', handleResumeSync);
 
         return () => {
           clearTimeout(markSeenTimer);
-          document.removeEventListener('visibilitychange', handleVisibilityChange);
+          document.removeEventListener('visibilitychange', handleResumeSync);
+          window.removeEventListener('pageshow', handleResumeSync);
+          window.removeEventListener('online', handleResumeSync);
           initialSnapshotDoneRef.current = { shopping: false, chores: false, recipes: false };
           unsubHouse();
           unsubShopping();
@@ -1440,7 +1522,7 @@
           unsubChores();
           unsubRecipes();
         };
-      }, [authUser, cleanHouseId]);
+      }, [authUser, cleanHouseId, syncTrigger]);
 
       const updateHouseholdField = async (patch) => {
         householdRef.current = { ...householdRef.current, ...patch };
@@ -1463,23 +1545,27 @@
       const addShoppingItem = async (itemData) => {
         const cleanName = (itemData.name || '').trim();
         if (!cleanName) return;
-        const unit = (itemData.unit || 'szt.').trim();
+        const unit = normalizeUnit(itemData.unit || 'szt.');
         const amount = parseSafeNumber(itemData.amount, 1) || 1;
         const category = itemData.category || guessShoppingCategory(cleanName);
 
         const existing = shoppingItems.find(
           (i) =>
             !i.checked &&
-            (i.name || '').trim().toLowerCase() === cleanName.toLowerCase() &&
-            (i.unit || '').trim().toLowerCase() === unit.toLowerCase()
+            normalizeItemKey(i.name) === normalizeItemKey(cleanName) &&
+            areUnitsCompatible(i.unit, unit)
         );
 
         if (existing) {
-          const nextAmount = Math.round(((Number(existing.amount) || 0) + amount) * 10) / 10;
+          const combined = combineCompatibleQuantities(existing.amount, existing.unit, amount, unit);
           if (dbRef.current && authUser) {
-            await dbRef.current.doc(`${colPath('shopping')}/${existing.id}`).update({ amount: nextAmount });
+            await dbRef.current
+              .doc(`${colPath('shopping')}/${existing.id}`)
+              .update({ amount: combined.amount, unit: combined.unit });
           } else {
-            setShoppingItems((prev) => prev.map((i) => (i.id === existing.id ? { ...i, amount: nextAmount } : i)));
+            setShoppingItems((prev) =>
+              prev.map((i) => (i.id === existing.id ? { ...i, amount: combined.amount, unit: combined.unit } : i))
+            );
           }
           return;
         }
@@ -1540,9 +1626,12 @@
         const remainingUnchecked = shoppingItems.filter((i) => i.id !== item.id && !i.checked);
 
         if (nextChecked && remainingUnchecked.length === 0 && shoppingItems.length > 0) {
+          if (isMovingShoppingRef.current) return;
+          isMovingShoppingRef.current = true;
           try {
+            const snapshotToMove = [...shoppingItems];
             let movedFoodCount = 0;
-            for (const sItem of shoppingItems) {
+            for (const sItem of snapshotToMove) {
               const cat = sItem.category || guessShoppingCategory(sItem.name);
               const loc = guessStorageLocation(sItem.name, cat);
               if (loc !== 'none') {
@@ -1563,6 +1652,8 @@
             );
           } catch (err) {
             console.warn('Błąd automatycznego przenoszenia zakupów:', err);
+          } finally {
+            isMovingShoppingRef.current = false;
           }
           return;
         }
@@ -1582,38 +1673,48 @@
         }
       };
 
+      // Stakowanie identycznych produktów w Lodówce i Szafce + aktualizacja refa w locie (brak duplikatów!)
       const addOrMergeFridgeItem = async ({ name, amount, unit, category, location }) => {
-        const cleanName = (name || '').trim();
+        const cleanName = (name || '').trim().replace(/\s+/g, ' ');
         if (!cleanName) return;
-        const cleanUnit = (unit || 'szt.').trim();
+        const cleanUnit = normalizeUnit(unit || 'szt.');
         const addAmt = parseSafeNumber(amount, 1) || 1;
         const resolvedCategory = category || guessShoppingCategory(cleanName);
         const resolvedLocation = location || guessStorageLocation(cleanName, resolvedCategory);
         if (resolvedLocation === 'none') return;
 
-        const existing = fridgeItems.find(
-          (f) =>
-            (f.name || '').trim().toLowerCase() === cleanName.toLowerCase() &&
-            (f.unit || '').trim().toLowerCase() === cleanUnit.toLowerCase() &&
-            (f.location || guessStorageLocation(f.name, f.category)) === resolvedLocation
-        );
+        const normTargetName = normalizeItemKey(cleanName);
+        const currentList = fridgeItemsRef.current || [];
+
+        const existing = currentList.find((f) => {
+          const itemLoc = f.location || guessStorageLocation(f.name, f.category);
+          return (
+            itemLoc === resolvedLocation &&
+            normalizeItemKey(f.name) === normTargetName &&
+            areUnitsCompatible(f.unit, cleanUnit)
+          );
+        });
 
         if (existing) {
-          const nextAmount = Math.round(((Number(existing.amount) || 0) + addAmt) * 10) / 10;
-          if (dbRef.current && authUser) {
+          const combined = combineCompatibleQuantities(existing.amount, existing.unit, addAmt, cleanUnit);
+          const now = Date.now();
+          const updatedList = currentList.map((f) =>
+            f.id === existing.id
+              ? { ...f, amount: combined.amount, unit: combined.unit, location: resolvedLocation, updatedAt: now }
+              : f
+          );
+          fridgeItemsRef.current = updatedList;
+          setFridgeItems(updatedList);
+
+          if (dbRef.current && authUser && !String(existing.id).startsWith('fr-')) {
             await dbRef.current
               .doc(`${colPath('fridge')}/${existing.id}`)
-              .update({ amount: nextAmount, location: resolvedLocation, updatedAt: Date.now() });
-          } else {
-            setFridgeItems((prev) =>
-              prev.map((f) =>
-                f.id === existing.id ? { ...f, amount: nextAmount, location: resolvedLocation, updatedAt: Date.now() } : f
-              )
-            );
+              .update({ amount: combined.amount, unit: combined.unit, location: resolvedLocation, updatedAt: now });
           }
           return;
         }
 
+        const tempId = `fr-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
         const entry = {
           name: cleanName,
           amount: addAmt,
@@ -1625,28 +1726,69 @@
         };
 
         if (dbRef.current && authUser) {
-          await dbRef.current.collection(colPath('fridge')).add(entry);
+          // Najpierw rezerwujemy wpis w refie pod docRef.id, żeby kolejne szybkie wywołanie widziało ten produkt i nie utworzyło duplikatu
+          const docRef = dbRef.current.collection(colPath('fridge')).doc();
+          const nextWithDocId = [{ id: docRef.id, ...entry }, ...currentList];
+          fridgeItemsRef.current = nextWithDocId;
+          setFridgeItems(nextWithDocId);
+          await docRef.set(entry);
         } else {
-          setFridgeItems((prev) => [{ id: `fr-${Date.now()}-${Math.random()}`, ...entry }, ...prev]);
+          const nextLocal = [{ id: tempId, ...entry }, ...currentList];
+          fridgeItemsRef.current = nextLocal;
+          setFridgeItems(nextLocal);
         }
       };
 
       const moveFridgeItemLocation = async (item, targetLocation) => {
+        const currentList = fridgeItemsRef.current || [];
+        const normName = normalizeItemKey(item.name);
+        const duplicateInTarget = currentList.find((f) => {
+          if (f.id === item.id) return false;
+          const loc = f.location || guessStorageLocation(f.name, f.category);
+          return loc === targetLocation && normalizeItemKey(f.name) === normName && areUnitsCompatible(f.unit, item.unit);
+        });
+
+        if (duplicateInTarget) {
+          const combined = combineCompatibleQuantities(duplicateInTarget.amount, duplicateInTarget.unit, item.amount, item.unit);
+          const now = Date.now();
+          const nextList = currentList
+            .filter((f) => f.id !== item.id)
+            .map((f) =>
+              f.id === duplicateInTarget.id
+                ? { ...f, amount: combined.amount, unit: combined.unit, updatedAt: now }
+                : f
+            );
+          fridgeItemsRef.current = nextList;
+          setFridgeItems(nextList);
+
+          if (dbRef.current && authUser) {
+            await dbRef.current
+              .doc(`${colPath('fridge')}/${duplicateInTarget.id}`)
+              .update({ amount: combined.amount, unit: combined.unit, updatedAt: now });
+            await dbRef.current.doc(`${colPath('fridge')}/${item.id}`).delete();
+          }
+          showToast(targetLocation === 'fridge' ? 'Połączono w Lodówce ❄️' : 'Połączono w Szafce 🗄️');
+          return;
+        }
+
+        const nextList = currentList.map((f) =>
+          f.id === item.id ? { ...f, location: targetLocation, updatedAt: Date.now() } : f
+        );
+        fridgeItemsRef.current = nextList;
+        setFridgeItems(nextList);
+
         if (dbRef.current && authUser) {
           await dbRef.current
             .doc(`${colPath('fridge')}/${item.id}`)
             .update({ location: targetLocation, updatedAt: Date.now() });
-        } else {
-          setFridgeItems((prev) =>
-            prev.map((f) => (f.id === item.id ? { ...f, location: targetLocation, updatedAt: Date.now() } : f))
-          );
         }
         showToast(targetLocation === 'fridge' ? 'Przeniesiono do Lodówki ❄️' : 'Przeniesiono do Szafki 🗄️');
       };
 
       const clearCheckedToFridge = async () => {
         const checked = shoppingItems.filter((i) => i.checked);
-        if (checked.length === 0) return;
+        if (checked.length === 0 || isMovingShoppingRef.current) return;
+        isMovingShoppingRef.current = true;
         try {
           let movedFoodCount = 0;
           for (const item of checked) {
@@ -1667,41 +1809,93 @@
         } catch (err) {
           console.warn('Błąd czyszczenia koszyka:', err);
           showToast('Nie udało się wyczyścić koszyka', 'error');
+        } finally {
+          isMovingShoppingRef.current = false;
+        }
+      };
+
+      const clearCurrentStorageLocation = async (targetLoc) => {
+        const itemsToClear = (fridgeItemsRef.current || []).filter(
+          (f) => (f.location || guessStorageLocation(f.name, f.category)) === targetLoc
+        );
+        if (itemsToClear.length === 0) {
+          setConfirmClearStorage(false);
+          return;
+        }
+        setIsClearingStorage(true);
+        try {
+          const remaining = (fridgeItemsRef.current || []).filter(
+            (f) => (f.location || guessStorageLocation(f.name, f.category)) !== targetLoc
+          );
+          fridgeItemsRef.current = remaining;
+          setFridgeItems(remaining);
+
+          if (dbRef.current && authUser) {
+            for (const item of itemsToClear) {
+              if (!String(item.id).startsWith('fr-')) {
+                await dbRef.current.doc(`${colPath('fridge')}/${item.id}`).delete();
+              }
+            }
+          }
+          setConfirmClearStorage(false);
+          showToast(
+            targetLoc === 'fridge'
+              ? `Wyczyszczono całą Lodówkę (${itemsToClear.length} prod.) 🧹`
+              : `Wyczyszczono całą Szafkę (${itemsToClear.length} prod.) 🧹`
+          );
+        } catch (err) {
+          console.warn('Błąd czyszczenia zapasów:', err);
+          showToast('Nie udało się wyczyścić wszystkich produktów', 'error');
+        } finally {
+          setIsClearingStorage(false);
         }
       };
 
       const updateFridgeAmount = async (item, delta) => {
         const nextAmount = Math.round(((Number(item.amount) || 0) + delta) * 10) / 10;
         if (nextAmount <= 0) {
+          const nextList = (fridgeItemsRef.current || []).filter((f) => f.id !== item.id);
+          fridgeItemsRef.current = nextList;
+          setFridgeItems(nextList);
           if (dbRef.current && authUser) {
             await dbRef.current.doc(`${colPath('fridge')}/${item.id}`).delete();
-          } else {
-            setFridgeItems((prev) => prev.filter((f) => f.id !== item.id));
           }
           return;
         }
+        const nextList = (fridgeItemsRef.current || []).map((f) =>
+          f.id === item.id ? { ...f, amount: nextAmount } : f
+        );
+        fridgeItemsRef.current = nextList;
+        setFridgeItems(nextList);
         if (dbRef.current && authUser) {
           await dbRef.current
             .doc(`${colPath('fridge')}/${item.id}`)
             .update({ amount: nextAmount, updatedAt: Date.now() });
-        } else {
-          setFridgeItems((prev) => prev.map((f) => (f.id === item.id ? { ...f, amount: nextAmount } : f)));
         }
       };
 
       const handleQuickAddFridge = async (e) => {
         e.preventDefault();
-        if (!newFridgeName.trim()) return;
-        await addOrMergeFridgeItem({
-          name: newFridgeName,
-          amount: newFridgeAmount,
-          unit: newFridgeUnit,
-          location: newFridgeLocation
-        });
+        if (!newFridgeName.trim() || isSubmittingFridgeRef.current) return;
+        isSubmittingFridgeRef.current = true;
+        const nameToSave = newFridgeName;
+        const amountToSave = newFridgeAmount;
+        const unitToSave = newFridgeUnit;
+        const locToSave = newFridgeLocation;
         setNewFridgeName('');
         setNewFridgeAmount('1');
         setNewFridgeUnit('szt.');
-        showToast(newFridgeLocation === 'fridge' ? 'Dodano do Lodówki ❄️' : 'Dodano do Szafki 🗄️');
+        try {
+          await addOrMergeFridgeItem({
+            name: nameToSave,
+            amount: amountToSave,
+            unit: unitToSave,
+            location: locToSave
+          });
+          showToast(locToSave === 'fridge' ? 'Dodano do Lodówki ❄️' : 'Dodano do Szafki 🗄️');
+        } finally {
+          isSubmittingFridgeRef.current = false;
+        }
       };
 
       // ==========================================================================
@@ -1847,7 +2041,7 @@
           showToast(`Dodano przepis: ${recipeData.title} 🍽️`);
         } catch (err) {
           console.warn('Błąd zapisu przepisu:', err);
-          showToast('Zdjęcie jest zbyt duże dla chmury — spróbuj mniejszy zrzut ekranu.', 'error');
+          showToast('Nie udało się zapisać przepisu w chmurze — spróbuj ponownie.', 'error');
         }
       };
 
@@ -2211,14 +2405,37 @@
       const uncheckedShopping = shoppingItems.filter((i) => !i.checked);
       const checkedShopping = shoppingItems.filter((i) => i.checked);
 
-      const fridgeOnlyItems = useMemo(
-        () => fridgeItems.filter((f) => (f.location || guessStorageLocation(f.name, f.category)) === 'fridge'),
-        [fridgeItems]
-      );
-      const pantryOnlyItems = useMemo(
-        () => fridgeItems.filter((f) => (f.location || guessStorageLocation(f.name, f.category)) === 'pantry'),
-        [fridgeItems]
-      );
+      const fridgeOnlyItems = useMemo(() => {
+        const map = new Map();
+        for (const f of fridgeItems) {
+          if ((f.location || guessStorageLocation(f.name, f.category)) !== 'fridge') continue;
+          const key = `${normalizeItemKey(f.name)}__${normalizeUnit(f.unit)}`;
+          if (map.has(key)) {
+            const prev = map.get(key);
+            const combined = combineCompatibleQuantities(prev.amount, prev.unit, f.amount, f.unit);
+            map.set(key, { ...prev, amount: combined.amount, unit: combined.unit });
+          } else {
+            map.set(key, { ...f, unit: normalizeUnit(f.unit) });
+          }
+        }
+        return Array.from(map.values());
+      }, [fridgeItems]);
+
+      const pantryOnlyItems = useMemo(() => {
+        const map = new Map();
+        for (const f of fridgeItems) {
+          if ((f.location || guessStorageLocation(f.name, f.category)) !== 'pantry') continue;
+          const key = `${normalizeItemKey(f.name)}__${normalizeUnit(f.unit)}`;
+          if (map.has(key)) {
+            const prev = map.get(key);
+            const combined = combineCompatibleQuantities(prev.amount, prev.unit, f.amount, f.unit);
+            map.set(key, { ...prev, amount: combined.amount, unit: combined.unit });
+          } else {
+            map.set(key, { ...f, unit: normalizeUnit(f.unit) });
+          }
+        }
+        return Array.from(map.values());
+      }, [fridgeItems]);
 
       const groupedShopping = useMemo(() => {
         const groups = {};
@@ -2407,7 +2624,6 @@
                ================================================================== */}
             {activeTab === 'chores' && (
               <div className="space-y-3">
-                {/* Tablica punktów domowników */}
                 <div className="bg-white rounded-3xl p-3.5 shadow-sm border border-slate-200/70 space-y-2.5">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-extrabold text-slate-700">🏆 Punkty za obowiązki</span>
@@ -2445,7 +2661,6 @@
                   </div>
                 </div>
 
-                {/* Pasek filtrów i dodawania zadania */}
                 <div className="bg-white rounded-3xl p-3.5 shadow-sm border border-slate-200/70 flex items-center justify-between gap-2">
                   <div className="flex gap-1.5 bg-slate-100 p-1 rounded-2xl">
                     <button
@@ -2477,7 +2692,6 @@
                   </button>
                 </div>
 
-                {/* Lista obowiązków */}
                 {visibleChores.length === 0 ? (
                   <div className="bg-white rounded-3xl p-8 text-center border border-slate-200/70">
                     <p className="text-4xl mb-2">✨</p>
@@ -2604,7 +2818,7 @@
                     }`}
                   >
                     <Icon name="snowflake" className="w-4 h-4" />
-                    Zapasy ({fridgeItems.length})
+                    Zapasy ({fridgeOnlyItems.length + pantryOnlyItems.length})
                   </button>
                 </div>
 
@@ -2839,6 +3053,7 @@
                         onClick={() => {
                           setStorageFilter('fridge');
                           setNewFridgeLocation('fridge');
+                          setConfirmClearStorage(false);
                         }}
                         className={`py-2 px-3 rounded-xl text-xs font-bold transition-all ${
                           storageFilter === 'fridge' ? 'bg-sky-600 text-white shadow-sm' : 'text-slate-600'
@@ -2851,6 +3066,7 @@
                         onClick={() => {
                           setStorageFilter('pantry');
                           setNewFridgeLocation('pantry');
+                          setConfirmClearStorage(false);
                         }}
                         className={`py-2 px-3 rounded-xl text-xs font-bold transition-all ${
                           storageFilter === 'pantry' ? 'bg-amber-600 text-white shadow-sm' : 'text-slate-600'
@@ -2924,42 +3140,81 @@
                         </p>
                       </div>
                     ) : (
-                      <div className="bg-white rounded-3xl p-3.5 shadow-sm border border-slate-200/70 divide-y divide-slate-100">
-                        {(storageFilter === 'fridge' ? fridgeOnlyItems : pantryOnlyItems).map((item) => (
-                          <div key={item.id} className="py-2.5 flex items-center justify-between gap-2">
-                            <div className="min-w-0 flex-1">
-                              <p className="text-sm font-bold text-slate-800 truncate">{item.name}</p>
+                      <div className="bg-white rounded-3xl p-3.5 shadow-sm border border-slate-200/70 space-y-2">
+                        <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-slate-100">
+                          <span className="text-xs font-extrabold text-slate-600">
+                            {storageFilter === 'fridge'
+                              ? `❄️ W lodówce (${fridgeOnlyItems.length})`
+                              : `🗄️ W szafce (${pantryOnlyItems.length})`}
+                          </span>
+                          {confirmClearStorage ? (
+                            <div className="flex items-center gap-1.5">
                               <button
                                 type="button"
-                                onClick={() =>
-                                  moveFridgeItemLocation(item, storageFilter === 'fridge' ? 'pantry' : 'fridge')
-                                }
-                                className="text-[11px] font-semibold text-slate-400 hover:text-indigo-600"
+                                disabled={isClearingStorage}
+                                onClick={() => clearCurrentStorageLocation(storageFilter)}
+                                className="px-2.5 py-1 bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white rounded-xl text-[11px] font-bold"
                               >
-                                {storageFilter === 'fridge' ? 'Przenieś do szafki →' : '← Przenieś do lodówki'}
+                                {isClearingStorage ? 'Usuwanie...' : 'Potwierdź usunięcie'}
+                              </button>
+                              <button
+                                type="button"
+                                disabled={isClearingStorage}
+                                onClick={() => setConfirmClearStorage(false)}
+                                className="px-2 py-1 bg-slate-100 text-slate-600 rounded-xl text-[11px] font-bold"
+                              >
+                                Anuluj
                               </button>
                             </div>
-                            <div className="flex items-center gap-1.5 shrink-0">
-                              <button
-                                type="button"
-                                onClick={() => updateFridgeAmount(item, -1)}
-                                className="w-7 h-7 rounded-xl bg-slate-100 flex items-center justify-center text-slate-600"
-                              >
-                                <Icon name="minus" className="w-3.5 h-3.5" />
-                              </button>
-                              <span className="text-xs font-extrabold text-slate-800 min-w-[3.5rem] text-center">
-                                {formatAmount(item.amount)} {item.unit}
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() => updateFridgeAmount(item, 1)}
-                                className="w-7 h-7 rounded-xl bg-slate-100 flex items-center justify-center text-slate-600"
-                              >
-                                <Icon name="plus" className="w-3.5 h-3.5" />
-                              </button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setConfirmClearStorage(true)}
+                              className="px-2.5 py-1 bg-rose-50 hover:bg-rose-100 text-rose-600 rounded-xl text-[11px] font-bold flex items-center gap-1"
+                            >
+                              <Icon name="trash" className="w-3.5 h-3.5" />
+                              {storageFilter === 'fridge' ? 'Wyczyść lodówkę' : 'Wyczyść szafkę'}
+                            </button>
+                          )}
+                        </div>
+
+                        <div className="divide-y divide-slate-100">
+                          {(storageFilter === 'fridge' ? fridgeOnlyItems : pantryOnlyItems).map((item) => (
+                            <div key={item.id} className="py-2.5 flex items-center justify-between gap-2">
+                              <div className="min-w-0 flex-1">
+                                <p className="text-sm font-bold text-slate-800 truncate">{item.name}</p>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    moveFridgeItemLocation(item, storageFilter === 'fridge' ? 'pantry' : 'fridge')
+                                  }
+                                  className="text-[11px] font-semibold text-slate-400 hover:text-indigo-600"
+                                >
+                                  {storageFilter === 'fridge' ? 'Przenieś do szafki →' : '← Przenieś do lodówki'}
+                                </button>
+                              </div>
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                <button
+                                  type="button"
+                                  onClick={() => updateFridgeAmount(item, -1)}
+                                  className="w-7 h-7 rounded-xl bg-slate-100 flex items-center justify-center text-slate-600"
+                                >
+                                  <Icon name="minus" className="w-3.5 h-3.5" />
+                                </button>
+                                <span className="text-xs font-extrabold text-slate-800 min-w-[3.5rem] text-center">
+                                  {formatAmount(item.amount)} {item.unit}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => updateFridgeAmount(item, 1)}
+                                  className="w-7 h-7 rounded-xl bg-slate-100 flex items-center justify-center text-slate-600"
+                                >
+                                  <Icon name="plus" className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
                             </div>
-                          </div>
-                        ))}
+                          ))}
+                        </div>
                       </div>
                     )}
                   </div>
@@ -2995,7 +3250,6 @@
 
                 {recipesSubTab === 'planner' ? (
                   <div className="space-y-3">
-                    {/* Pasek akcji Planera tygodnia */}
                     <div className="bg-white rounded-3xl p-3.5 shadow-sm border border-slate-200/70 space-y-2.5">
                       <div className="flex items-center justify-between gap-2">
                         <div>
@@ -3049,7 +3303,6 @@
                       </div>
                     </div>
 
-                    {/* 7 DNI TYGODNIA — KAŻDY DZIEŃ MA ŚNIADANIE, OBIAD I KOLACJĘ */}
                     <div className="space-y-3">
                       {WEEK_DAYS.map((day) => {
                         const dayMeals = getDayMeals(mealPlan, day.id);
@@ -3231,7 +3484,7 @@
                         className="w-full py-3 px-4 bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white rounded-2xl text-xs font-extrabold flex items-center justify-center gap-2 shadow-sm active:scale-[0.99] transition-all"
                       >
                         <Icon name="camera" className="w-4 h-4" />
-                        Wgraj zrzuty ekranu z przepisem (1 lub kilka)
+                        Przerób zrzuty ekranu na gotowy przepis
                       </button>
 
                       <div className="grid grid-cols-2 gap-2">
@@ -3355,7 +3608,7 @@
             )}
           </main>
 
-          {/* DOLNA NAWIGACJA (Z BEZPIECZNYM MARGINESEM POD PASEK GESTÓW iPhone) */}
+          {/* DOLNA NAWIGACJA */}
           <nav className="fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200/80 safe-bottom">
             <div className="max-w-xl mx-auto px-4 pt-2 flex items-center justify-around">
               {[
@@ -4087,7 +4340,7 @@
     }
 
     // ============================================================================
-    // MODAL: DODAWANIE PRZEPISU (WIELE ZRZUTÓW EKRANU + AUTOMATYCZNE AI + WŁASNY)
+    // MODAL: KONWERSJA ZRZUTÓW EKRANU NA PRZEPIS + DODAWANIE WŁASNEGO
     // ============================================================================
     function RecipeImportModal({ initialMode = 'manual', geminiApiKey, fridgeItems, onSave, onSaveGeminiKey, onOpenSettings, onClose }) {
       const [mode, setMode] = useState(initialMode);
@@ -4102,10 +4355,7 @@
       const [ingredients, setIngredients] = useState([{ name: '', amount: '1', unit: 'szt.' }]);
       const [stepsText, setStepsText] = useState('');
 
-      // Tablica wgranych zrzutów ekranu [{ id, previewUrl, base64, mime, storageUrl }]
       const [screenshots, setScreenshots] = useState([]);
-      const [quickShotTitle, setQuickShotTitle] = useState('');
-      const [quickShotTag, setQuickShotTag] = useState('klasyki');
       const [inlineKeyInput, setInlineKeyInput] = useState('');
       const [rawText, setRawText] = useState('');
       const [aiPrompt, setAiPrompt] = useState('');
@@ -4173,11 +4423,11 @@
           const validTagIds = new Set(RECIPE_TAGS.map((t) => t.id));
           const cleanTags = (parsed.tags || []).filter((t) => validTagIds.has(t));
 
-          setTitle(parsed.title || quickShotTitle || 'Nowy przepis');
+          setTitle(parsed.title || 'Nowy przepis');
           setEmoji(parsed.emoji || '🍽️');
           setPrepTime(String(parsed.prepTime || 25));
           setServings(String(parsed.servings || 2));
-          setTags(cleanTags.length ? cleanTags : [quickShotTag || 'klasyki']);
+          setTags(cleanTags.length ? cleanTags : ['klasyki']);
           setIngredients(
             (parsed.ingredients || []).map((i) => ({
               name: i.name || '',
@@ -4188,7 +4438,7 @@
           setStepsText((parsed.steps || []).join('\n'));
           setMode('manual');
         } catch (err) {
-          setErrorMsg(err.message || 'Nie udało się odczytać przepisu ze zrzutów ekranu.');
+          setErrorMsg(err.message || 'Nie udało się przekonwertować zrzutów ekranu na przepis.');
         } finally {
           setLoading(false);
         }
@@ -4203,26 +4453,18 @@
           const remainingSlots = Math.max(0, 6 - screenshots.length);
           const filesToProcess = files.slice(0, remainingSlots);
           if (filesToProcess.length === 0) {
-            setErrorMsg('Możesz dodać maksymalnie 6 zrzutów ekranu do jednego przepisu.');
+            setErrorMsg('Możesz wgrać maksymalnie 6 zrzutów ekranu naraz.');
             return;
           }
 
-          // Kompresujemy zdjęcia nieco lżej przy większej liczbie ekranów, żeby zmieścić się w limicie 1 MB bazy
-          const storageQuality = filesToProcess.length + screenshots.length > 2 ? 0.48 : 0.6;
-          const storageMaxDim = filesToProcess.length + screenshots.length > 2 ? 620 : 750;
-
           const newShots = await Promise.all(
             filesToProcess.map(async (f, idx) => {
-              const [forAi, forStorage] = await Promise.all([
-                compressImageFile(f, 1200, 0.8),
-                compressImageFile(f, storageMaxDim, storageQuality)
-              ]);
+              const compressed = await compressImageFile(f, 1200, 0.82);
               return {
                 id: `shot-${Date.now()}-${idx}-${Math.random()}`,
-                previewUrl: forAi.dataUrl,
-                base64: forAi.base64,
-                mime: forAi.mime,
-                storageUrl: forStorage.dataUrl
+                previewUrl: compressed.dataUrl,
+                base64: compressed.base64,
+                mime: compressed.mime
               };
             })
           );
@@ -4230,7 +4472,6 @@
           const mergedShots = [...screenshots, ...newShots];
           setScreenshots(mergedShots);
 
-          // Automatyczne przerobienie na przepis z potrzebnymi składnikami i przygotowaniem od razu po wgraniu!
           if (geminiApiKey && geminiApiKey.trim()) {
             await runAIWithImages(mergedShots, geminiApiKey);
           }
@@ -4241,28 +4482,6 @@
 
       const removeScreenshot = (shotId) => {
         setScreenshots((prev) => prev.filter((s) => s.id !== shotId));
-      };
-
-      const handleSaveScreenshotDirectly = async () => {
-        setErrorMsg('');
-        if (screenshots.length === 0) {
-          setErrorMsg('Najpierw wybierz zrzuty ekranu z galerii iPhone’a.');
-          return;
-        }
-        const finalTitle = quickShotTitle.trim() || `Przepis ze zrzutu (${new Date().toLocaleDateString('pl-PL')})`;
-        await onSave({
-          title: finalTitle,
-          emoji: '📸',
-          prepTime: 25,
-          servings: 2,
-          tags: [quickShotTag || 'klasyki'],
-          source: screenshots.length > 1 ? `Zrzuty ekranu (${screenshots.length})` : 'Zrzut ekranu',
-          screenshotUrl: screenshots[0].storageUrl,
-          screenshotUrls: screenshots.map((s) => s.storageUrl),
-          note: 'Kliknij zdjęcie powyżej, aby powiększyć przepis na cały ekran podczas gotowania.',
-          ingredients: [],
-          steps: ['Otwórz powiększony zrzut ekranu powyżej i przygotuj danie krok po kroku.']
-        });
       };
 
       const handleSaveManual = async (e) => {
@@ -4278,8 +4497,8 @@
             category: guessShoppingCategory(i.name),
             isPantry: /(sól|pieprz|olej|oliw|przypraw|cukier|woda)/i.test(i.name)
           }));
-        if (parsedIngs.length === 0 && screenshots.length === 0) {
-          setErrorMsg('Dodaj przynajmniej jeden składnik.');
+        if (parsedIngs.length === 0) {
+          setErrorMsg('Dodaj przynajmniej jeden składnik przepisu.');
           return;
         }
         const steps = stepsText.split('\n').map((s) => s.trim()).filter(Boolean);
@@ -4289,9 +4508,7 @@
           prepTime: Math.max(1, parseInt(prepTime, 10) || 25),
           servings: Math.max(1, parseInt(servings, 10) || 2),
           tags: tags.length > 0 ? tags : ['klasyki'],
-          source: screenshots.length > 0 ? 'Zrzut ekranu + AI' : 'Własny przepis',
-          screenshotUrl: screenshots[0]?.storageUrl || '',
-          screenshotUrls: screenshots.map((s) => s.storageUrl),
+          source: screenshots.length > 0 ? 'Przekonwertowane ze zrzutu' : 'Własny przepis',
           ingredients: parsedIngs,
           steps: steps.length > 0 ? steps : ['Przygotuj składniki i ugotuj danie.']
         });
@@ -4301,7 +4518,7 @@
         setErrorMsg('');
         const activeKey = (overrideKey !== null ? overrideKey : geminiApiKey).trim();
         if (!activeKey) {
-          setErrorMsg('Wklej poniżej swój darmowy klucz Google AI Studio (albo zapisz same zrzuty bez AI).');
+          setErrorMsg('Wklej swój darmowy klucz Google AI Studio, aby skonwertować zrzuty ekranu na przepis.');
           return;
         }
         if (mode === 'image') {
@@ -4372,11 +4589,11 @@
           const validTagIds = new Set(RECIPE_TAGS.map((t) => t.id));
           const cleanTags = (parsed.tags || []).filter((t) => validTagIds.has(t));
 
-          setTitle(parsed.title || quickShotTitle || 'Nowy przepis');
+          setTitle(parsed.title || 'Nowy przepis');
           setEmoji(parsed.emoji || '🍽️');
           setPrepTime(String(parsed.prepTime || 25));
           setServings(String(parsed.servings || 2));
-          setTags(cleanTags.length ? cleanTags : [quickShotTag || 'klasyki']);
+          setTags(cleanTags.length ? cleanTags : ['klasyki']);
           setIngredients(
             (parsed.ingredients || []).map((i) => ({
               name: i.name || '',
@@ -4405,7 +4622,7 @@
 
             <div className="px-4 pt-3 flex gap-1.5 overflow-x-auto no-scrollbar">
               {[
-                { id: 'image', label: '📸 Zrzuty ekranu' },
+                { id: 'image', label: '📸 Zrzuty → Przepis' },
                 { id: 'manual', label: '✏️ Własne' },
                 { id: 'text', label: '📝 Z tekstu' },
                 { id: 'ai', label: '✨ Pomysł AI' }
@@ -4432,31 +4649,24 @@
               {loading && (
                 <div className="p-3.5 bg-indigo-50 border border-indigo-200 rounded-2xl flex items-center gap-3 text-xs font-bold text-indigo-900">
                   <Icon name="loader" className="w-5 h-5 text-indigo-600 animate-spin shrink-0" />
-                  <span>AI analizuje {screenshots.length > 1 ? `${screenshots.length} zrzuty ekranu` : 'przepis'} i wyciąga składniki oraz przygotowanie...</span>
+                  <span>Konwertuję {screenshots.length > 1 ? `${screenshots.length} zrzuty ekranu` : 'zrzut ekranu'} na przepis ze składnikami i krokami...</span>
                 </div>
               )}
 
               {mode === 'manual' ? (
                 <form id="manual-recipe-form" onSubmit={handleSaveManual} className="space-y-3">
                   {screenshots.length > 0 && (
-                    <div className="p-2.5 bg-emerald-50 border border-emerald-200 rounded-2xl space-y-2">
-                      <div className="flex items-center justify-between gap-2">
-                        <p className="text-xs font-bold text-emerald-800">
-                          ✅ Przerobiono z {screenshots.length} {screenshots.length === 1 ? 'zrzutu' : 'zrzutów'}! Sprawdź i kliknij „Zapisz przepis”.
-                        </p>
-                        <button
-                          type="button"
-                          onClick={() => setMode('image')}
-                          className="text-[11px] font-bold text-indigo-600 shrink-0"
-                        >
-                          + Dodaj zrzut
-                        </button>
-                      </div>
-                      <div className="flex gap-1.5 overflow-x-auto">
-                        {screenshots.map((s) => (
-                          <img key={s.id} src={s.previewUrl} alt="Miniatura" className="w-12 h-12 object-cover rounded-xl shrink-0 border border-emerald-200" />
-                        ))}
-                      </div>
+                    <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-2xl flex items-center justify-between gap-2">
+                      <p className="text-xs font-bold text-emerald-800">
+                        ✅ Przekonwertowano ze zrzutów ({screenshots.length})! Sprawdź składniki i kroki niżej, a potem kliknij „Zapisz przepis”.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => setMode('image')}
+                        className="text-[11px] font-bold text-indigo-600 shrink-0"
+                      >
+                        + Dodaj zrzut
+                      </button>
                     </div>
                   )}
 
@@ -4578,7 +4788,7 @@
                         : 'Wybierz 1 lub kilka zrzutów ekranu z iPhone’a'}
                     </span>
                     <span className="text-[11px] text-slate-500 block mt-0.5">
-                      Zaznacz od razu składniki i opis przygotowania — przerobimy wszystko na gotowy przepis!
+                      Zrzuty zostaną od razu przekonwertowane na gotowy przepis ze składnikami i krokami przygotowania.
                     </span>
                     <input type="file" accept="image/*" multiple onChange={handleFiles} className="hidden" />
                   </label>
@@ -4607,59 +4817,39 @@
                           </div>
                         ))}
                       </div>
+                    </div>
+                  )}
 
-                      <input
-                        type="text"
-                        value={quickShotTitle}
-                        onChange={(e) => setQuickShotTitle(e.target.value)}
-                        placeholder="Nazwa dania (opcjonalnie)"
-                        className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-3.5 py-2"
-                      />
-                      <div className="space-y-1">
-                        <span className="text-[11px] font-bold text-slate-500">Kategoria przepisu:</span>
-                        <div className="flex flex-wrap gap-1.5">
-                          {RECIPE_TAGS.map((t) => (
-                            <button
-                              key={t.id}
-                              type="button"
-                              onClick={() => setQuickShotTag(t.id)}
-                              className={`px-2.5 py-1 rounded-full text-[11px] font-bold ${
-                                quickShotTag === t.id ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-600'
-                              }`}
-                            >
-                              {t.emoji} {t.label}
-                            </button>
-                          ))}
-                        </div>
+                  {!geminiApiKey && (
+                    <div className="p-3.5 bg-amber-50 border border-amber-200 rounded-2xl space-y-2">
+                      <p className="text-xs font-bold text-amber-950">
+                        🔑 Wymagany darmowy klucz Google AI Studio (jednorazowo):
+                      </p>
+                      <p className="text-[11px] text-amber-900 leading-relaxed">
+                        Aby automatycznie zamienić zrzuty ekranu na listę składników i kroki przygotowania, wklej swój darmowy klucz z <strong>aistudio.google.com</strong>:
+                      </p>
+                      <div className="flex gap-1.5">
+                        <input
+                          type="password"
+                          value={inlineKeyInput}
+                          onChange={(e) => setInlineKeyInput(e.target.value)}
+                          placeholder="AIzaSy..."
+                          className="flex-1 bg-white border border-amber-300 rounded-xl px-2.5 py-1.5"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (!inlineKeyInput.trim()) return;
+                            onSaveGeminiKey(inlineKeyInput.trim());
+                            if (screenshots.length > 0) {
+                              runAI(inlineKeyInput.trim());
+                            }
+                          }}
+                          className="px-3 py-1.5 bg-indigo-600 text-white rounded-xl text-xs font-bold shrink-0"
+                        >
+                          Zapisz i konwertuj
+                        </button>
                       </div>
-
-                      {!geminiApiKey && (
-                        <div className="p-3 bg-indigo-50/70 border border-indigo-200 rounded-2xl space-y-2">
-                          <p className="text-[11px] text-indigo-900">
-                            Wklej darmowy klucz z <strong>aistudio.google.com</strong>, aby od razu przerobić zrzuty na listę składników i kroki przygotowania:
-                          </p>
-                          <div className="flex gap-1.5">
-                            <input
-                              type="password"
-                              value={inlineKeyInput}
-                              onChange={(e) => setInlineKeyInput(e.target.value)}
-                              placeholder="AIzaSy..."
-                              className="flex-1 bg-white border border-indigo-200 rounded-xl px-2.5 py-1.5"
-                            />
-                            <button
-                              type="button"
-                              onClick={() => {
-                                if (!inlineKeyInput.trim()) return;
-                                onSaveGeminiKey(inlineKeyInput.trim());
-                                runAI(inlineKeyInput.trim());
-                              }}
-                              className="px-3 py-1.5 bg-indigo-600 text-white rounded-xl text-xs font-bold shrink-0"
-                            >
-                              Przerób AI
-                            </button>
-                          </div>
-                        </div>
-                      )}
                     </div>
                   )}
                 </div>
@@ -4697,32 +4887,16 @@
                   Zapisz przepis
                 </button>
               ) : mode === 'image' ? (
-                <div className="space-y-2">
-                  {geminiApiKey && (
-                    <button
-                      type="button"
-                      disabled={loading || screenshots.length === 0}
-                      onClick={() => runAI()}
-                      className="w-full py-3 bg-indigo-600 disabled:opacity-45 text-white rounded-2xl text-sm font-bold flex items-center justify-center gap-2 shadow-sm"
-                    >
-                      {loading
-                        ? 'AI przerabia na przepis...'
-                        : `✨ Przerób ${screenshots.length > 1 ? `(${screenshots.length} zrzuty)` : ''} na przepis AI`}
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    disabled={screenshots.length === 0 || loading}
-                    onClick={handleSaveScreenshotDirectly}
-                    className={`w-full py-3 disabled:opacity-45 rounded-2xl text-sm font-bold flex items-center justify-center gap-2 ${
-                      geminiApiKey
-                        ? 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                        : 'bg-slate-900 text-white shadow-sm'
-                    }`}
-                  >
-                    📸 Zapisz {screenshots.length > 1 ? `zrzuty (${screenshots.length})` : 'sam zrzut'} jako przepis
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  disabled={loading || screenshots.length === 0 || !geminiApiKey}
+                  onClick={() => runAI()}
+                  className="w-full py-3 bg-indigo-600 disabled:opacity-45 text-white rounded-2xl text-sm font-bold flex items-center justify-center gap-2 shadow-sm"
+                >
+                  {loading
+                    ? 'Konwertuję na przepis...'
+                    : `✨ Konwertuj ${screenshots.length > 1 ? `(${screenshots.length} zrzuty)` : ''} na przepis`}
+                </button>
               ) : (
                 <button
                   type="button"
@@ -4740,7 +4914,7 @@
     }
 
     // ============================================================================
-    // MODAL: WYBÓR POSIŁKU DLA KONKRETNEGO DNIA I PORY (ŚNIADANIE / OBIAD / KOLACJA)
+    // MODAL: WYBÓR POSIŁKU DLA KONKRETNEGO DNIA I PORY
     // ============================================================================
     function MealPlannerPickerModal({ target, recipes, onSelect, onClose }) {
       const [query, setQuery] = useState('');
@@ -5042,7 +5216,7 @@
     }
 
     // ============================================================================
-    // MODAL: USTAWIENIA + KREATOR SYNCHRONIZACJI 2 iPHONE'ÓW (BEZ KOMPUTERA!)
+    // MODAL: USTAWIENIA + KREATOR SYNCHRONIZACJI 2 iPHONE'ÓW
     // ============================================================================
     function SettingsModal({
       household,
@@ -5176,7 +5350,6 @@
             </div>
 
             <div className="p-4 overflow-y-auto space-y-5 flex-1 safe-bottom">
-              {/* SEKCJA 1: SYNCHRONIZACJA 2 IPHONE'ÓW */}
               <div className="bg-indigo-50/70 border border-indigo-200 rounded-3xl p-4 space-y-3">
                 <div className="flex items-center justify-between">
                   <h4 className="text-sm font-extrabold text-indigo-950 flex items-center gap-1.5">
@@ -5216,7 +5389,7 @@
                 ) : (
                   <div className="space-y-2.5">
                     <p className="text-xs text-indigo-900 leading-relaxed">
-                      Wklej tutaj kod <code>firebaseConfig</code> skopiowany ze strony Firebase (nie musisz nic formatować ani edytować w kodzie strony):
+                      Wklej tutaj kod <code>firebaseConfig</code> skopiowany ze strony Firebase:
                     </p>
                     <textarea
                       rows="4"
@@ -5237,7 +5410,6 @@
                 )}
               </div>
 
-              {/* SEKCJA 2: WASZ DOM I PROFIL */}
               <form onSubmit={handleSaveProfile} className="space-y-3">
                 <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-400">
                   Wasz dom i profile
@@ -5304,13 +5476,12 @@
                 </button>
               </form>
 
-              {/* SEKCJA 3: OPCJONALNE AI */}
               <div className="pt-3 border-t border-slate-100 space-y-2">
                 <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-400">
-                  Import przepisów AI (opcjonalnie, 0 zł)
+                  Konwersja zrzutów ekranu na przepisy AI (0 zł)
                 </h4>
                 <p className="text-xs text-slate-500">
-                  Darmowy klucz z <strong>aistudio.google.com</strong> odblokuje skanowanie zrzutów ekranu z Instagrama i TikToka.
+                  Darmowy klucz z <strong>aistudio.google.com</strong> automatycznie zamienia zrzuty ekranu na gotowe przepisy ze składnikami i krokami przygotowania.
                 </p>
                 <div className="flex gap-2">
                   <input
@@ -5330,13 +5501,12 @@
                 </div>
               </div>
 
-              {/* SEKCJA 4: AKTUALIZACJA APLIKACJI (iOS PWA CACHE) */}
               <div className="pt-3 border-t border-slate-100 space-y-2">
                 <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-400">
                   Aktualizacja aplikacji na iPhonie
                 </h4>
                 <p className="text-xs text-slate-500">
-                  Jeśli wprowadziłeś zmiany na GitHubie, a ikona na pulpicie pokazuje jeszcze starszą wersję — wymuś pobranie nowej bez utraty danych.
+                  Aplikacja aktualizuje się automatycznie przy starcie, ale w razie potrzeby możesz wymusić odświeżenie ręcznie:
                 </p>
                 <button
                   type="button"
