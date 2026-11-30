@@ -57,7 +57,7 @@
     // ============================================================================
     // WERSJA APLIKACJI I KONFIGURACJA FIREBASE
     // ============================================================================
-    const APP_BUILD_VERSION = '2026-11-30-v9';
+    const APP_BUILD_VERSION = '2026-11-30-v10';
     const DEFAULT_FIREBASE_CONFIG = {
       apiKey: "AIzaSyClRGN3R62ISjufRhimiK3Axab8xCKbCRQ",
       authDomain: "nasz-dom-39f2a.firebaseapp.com",
@@ -77,7 +77,6 @@
         if ('serviceWorker' in navigator) {
           navigator.serviceWorker.getRegistrations().then((regs) => regs.forEach((r) => r.unregister())).catch(() => {});
         }
-        localStorage.setItem('naszdom_build_version', APP_BUILD_VERSION);
 
         const checkRemoteVersion = () => {
           if (!navigator.onLine) return;
@@ -1074,11 +1073,15 @@
 
       const storedProfile = localStorage.getItem('naszdom_profile');
       const hasExplicitProfile = storedProfile === 'user1' || storedProfile === 'user2';
+      const lastSeenBuildVersion = localStorage.getItem('naszdom_seen_build_version') || '';
+      const isNewBuild = lastSeenBuildVersion !== APP_BUILD_VERSION;
 
       return {
         fbConfig,
         houseCode: localStorage.getItem('naszdom_house_code') || 'nasz-dom-2026',
         profile: hasExplicitProfile ? storedProfile : 'user1',
+        hasExplicitProfile,
+        isNewBuild,
         geminiKey: localStorage.getItem('naszdom_gemini_key') || ''
       };
     }
@@ -1097,6 +1100,16 @@
       const [houseCode, setHouseCode] = useState(INITIAL_BOOT.houseCode);
       const [geminiApiKey, setGeminiApiKey] = useState(INITIAL_BOOT.geminiKey);
       const [fbConfig] = useState(INITIAL_BOOT.fbConfig);
+      const [startupModalInfo, setStartupModalInfo] = useState(() => {
+        if (!INITIAL_BOOT.hasExplicitProfile || INITIAL_BOOT.isNewBuild) {
+          return {
+            isUpdate: INITIAL_BOOT.isNewBuild,
+            needsProfile: !INITIAL_BOOT.hasExplicitProfile
+          };
+        }
+        return null;
+      });
+      const [pendingProfileChoice, setPendingProfileChoice] = useState(INITIAL_BOOT.profile);
 
       const cleanHouseId = useMemo(
         () => (houseCode || 'nasz-dom').trim().toLowerCase().replace(/[^a-z0-9-_]/g, '') || 'nasz-dom',
@@ -1228,12 +1241,21 @@
         } catch (_) {}
       };
 
-      useEffect(() => {
+      const confirmStartupModal = () => {
+        selectUserProfile(pendingProfileChoice);
         try {
-          localStorage.setItem('naszdom_profile', activeProfile);
-          localStorage.setItem('naszdom_house_code', houseCode);
-          localStorage.setItem('naszdom_gemini_key', geminiApiKey);
-          if (fbConfig && !window.navigator.standalone) {
+          localStorage.setItem('naszdom_seen_build_version', APP_BUILD_VERSION);
+        } catch (_) {}
+        setStartupModalInfo(null);
+      };
+
+      // Zapis preferencji profilu i kodu domu + aktualizacja #setup dla instalacji iOS PWA
+      useEffect(() => {
+        localStorage.setItem('naszdom_profile', activeProfile);
+        localStorage.setItem('naszdom_house_code', houseCode);
+        localStorage.setItem('naszdom_gemini_key', geminiApiKey);
+        if (fbConfig && !window.navigator.standalone) {
+          try {
             const hash = '#setup=' + encodeSetupPayload({
               firebaseConfig: fbConfig,
               houseCode: cleanHouseId,
@@ -1242,8 +1264,8 @@
             });
             window.history.replaceState(null, '', hash);
             localStorage.setItem('naszdom_last_hash', hash);
-          }
-        } catch (_) {}
+          } catch (_) {}
+        }
       }, [activeProfile, houseCode, cleanHouseId, geminiApiKey, fbConfig]);
 
       // --- UI Zakupy ---
@@ -1253,7 +1275,6 @@
       const [showPasteShopping, setShowPasteShopping] = useState(false);
       const [pastedShoppingText, setPastedShoppingText] = useState('');
       const [isImportingShopping, setIsImportingShopping] = useState(false);
-
       const [storageFilter, setStorageFilter] = useState('fridge');
       const [newFridgeName, setNewFridgeName] = useState('');
       const [newFridgeAmount, setNewFridgeAmount] = useState('1');
@@ -1261,6 +1282,8 @@
       const [newFridgeLocation, setNewFridgeLocation] = useState('fridge');
       const [confirmClearStorage, setConfirmClearStorage] = useState(false);
       const [isClearingStorage, setIsClearingStorage] = useState(false);
+
+      // --- UI Obowiązki ---
       const [choresFilter, setChoresFilter] = useState('due');
       const [showAddChoreModal, setShowAddChoreModal] = useState(false);
       const [editingChore, setEditingChore] = useState(null);
@@ -1287,7 +1310,7 @@
       const colPath = (name) => `artifacts/${APP_ID}/public/data/${name}`;
 
       // ==========================================================================
-      // POŁĄCZENIE Z FIREBASE I AUTOMATYCZNA SYNCHRONIZACJA NA ŻYWO (2 iPHONE'Y)
+      // POŁĄCZENIE Z FIREBASE I SYNCHRONIZACJA NA ŻYWO (2 iPHONE'Y)
       // ==========================================================================
       useEffect(() => {
         if (!fbConfig) {
@@ -1301,11 +1324,6 @@
           const app = firebase.apps.length ? firebase.app() : firebase.initializeApp(fbConfig);
           dbRef.current = app.firestore();
           const auth = app.auth();
-
-          if (auth.currentUser) {
-            setAuthUser(auth.currentUser);
-          }
-
           unsubAuth = auth.onAuthStateChanged((user) => {
             if (user) {
               setAuthUser(user);
@@ -3684,6 +3702,68 @@
                 }`}
               >
                 {toast.msg}
+              </div>
+            </div>
+          )}
+
+          {/* ==================================================================
+              OKIENKO STARTOWE: POTWIERDZENIE AKTUALIZACJI + WYBÓR PROFILU
+              (Zostaje na ekranie, dopóki sam nie klikniesz przycisku potwierdzenia)
+             ================================================================== */}
+          {startupModalInfo && (
+            <div className="fixed inset-0 z-[95] bg-slate-900/65 backdrop-blur-sm flex items-center justify-center p-4">
+              <div className="bg-white w-full max-w-sm rounded-3xl p-5 shadow-2xl border border-slate-100 space-y-4 text-center">
+                <div className="w-12 h-12 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center text-2xl mx-auto">
+                  {startupModalInfo.isUpdate ? '✨' : '🏡'}
+                </div>
+
+                <div className="space-y-1">
+                  <h3 className="text-base font-extrabold text-slate-900">
+                    {startupModalInfo.isUpdate
+                      ? 'Aplikacja została zaktualizowana!'
+                      : 'Witaj w aplikacji Nasz Dom'}
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    {startupModalInfo.isUpdate
+                      ? `Załadowano najnowszą wersję (${APP_BUILD_VERSION}). Potwierdź osobę korzystającą z tego telefonu:`
+                      : 'Wybierz, kto korzysta z tego iPhone’a:'}
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2.5 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setPendingProfileChoice('user1')}
+                    className={`p-3 rounded-2xl border-2 text-xs font-extrabold flex flex-col items-center gap-1 transition-all ${
+                      pendingProfileChoice === 'user1'
+                        ? 'bg-indigo-50 border-indigo-600 text-indigo-900 shadow-sm'
+                        : 'bg-slate-50 border-slate-200 text-slate-600'
+                    }`}
+                  >
+                    <span className="text-2xl">🙋‍♂️</span>
+                    <span>{household.user1Name || 'Kuba'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPendingProfileChoice('user2')}
+                    className={`p-3 rounded-2xl border-2 text-xs font-extrabold flex flex-col items-center gap-1 transition-all ${
+                      pendingProfileChoice === 'user2'
+                        ? 'bg-indigo-50 border-indigo-600 text-indigo-900 shadow-sm'
+                        : 'bg-slate-50 border-slate-200 text-slate-600'
+                    }`}
+                  >
+                    <span className="text-2xl">🙋‍♀️</span>
+                    <span>{household.user2Name || 'Ania'}</span>
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={confirmStartupModal}
+                  className="w-full py-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-2xl text-sm font-bold shadow-sm active:scale-[0.99]"
+                >
+                  Zaczynamy ({pendingProfileChoice === 'user1' ? (household.user1Name || 'Kuba') : (household.user2Name || 'Ania')}) ✓
+                </button>
               </div>
             </div>
           )}
